@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" width="860" height="360" role="img" aria-label="mcp-sieve Live Stdio Benchmark — 8 MCP Servers / 120 Tools">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="sieveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="baseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#fb7185" />
+    </linearGradient>
+  </defs>
+
+  <rect width="860" height="360" rx="16" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Header -->
+  <text x="32" y="42" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">mcp-sieve Live Stdio Benchmark — 8 MCP Servers / 120 Tools</text>
+  <text x="32" y="64" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">Real JSON-RPC 2.0 stdio child-process measurement · Zero runtime dependencies</text>
+
+  <rect x="678" y="24" width="150" height="30" rx="15" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+  <text x="753" y="44" text-anchor="middle" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">-99.3% CONTEXT</text>
+
+  <!-- Section 1: Schema Tokens per Turn -->
+  <text x="32" y="104" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">Tool Schema Context Injected Every Turn (Tokens)</text>
+
+  <text x="32" y="131" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Direct (120 tools)</text>
+  <rect x="190" y="117" width="410" height="18" rx="5" fill="url(#baseGrad)" />
+  <text x="614" y="131" fill="#fda4af" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">45,411 tok (154 KB)</text>
+
+  <text x="32" y="160" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">mcp-sieve (3 tools)</text>
+  <rect x="190" y="146" width="410" height="18" rx="5" fill="#1e293b" />
+  <rect x="190" y="146" width="6" height="18" rx="5" fill="url(#sieveGrad)" />
+  <text x="210" y="160" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">342 tok (1.2 KB)</text>
+
+  <!-- Section 2: Downstream Processes Spawned -->
+  <text x="32" y="202" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600">Downstream MCP Processes Spawned (Eager vs Lazy)</text>
+
+  <text x="32" y="229" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Direct MCP (init)</text>
+  <rect x="190" y="215" width="410" height="18" rx="5" fill="#475569" />
+  <text x="614" y="229" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">8/8 servers eager</text>
+
+  <text x="32" y="258" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">mcp-sieve (lazy)</text>
+  <rect x="190" y="244" width="410" height="18" rx="5" fill="#1e293b" />
+  <rect x="190" y="244" width="51" height="18" rx="5" fill="url(#sieveGrad)" />
+  <text x="255" y="258" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">0/8 at init · 1/8 on 1st call</text>
+
+  <!-- Bottom KPI Cards -->
+  <rect x="32" y="286" width="252" height="52" rx="10" fill="#172033" stroke="#25324a" />
+  <text x="48" y="307" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">BM25 SEARCH ROUND-TRIP (STDIO)</text>
+  <text x="48" y="327" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">p50 0.56 ms · p95 1.37 ms</text>
+
+  <rect x="304" y="286" width="252" height="52" rx="10" fill="#172033" stroke="#25324a" />
+  <text x="320" y="307" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">WARM TOOL CALL PROXY (STDIO)</text>
+  <text x="320" y="327" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">p50 0.26 ms · cold 24.4 ms</text>
+
+  <rect x="576" y="286" width="252" height="52" rx="10" fill="#172033" stroke="#25324a" />
+  <text x="592" y="307" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">WIRE PAYLOAD REDUCTION</text>
+  <text x="592" y="327" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">153.8 KB → 1.2 KB</text>
+</svg>

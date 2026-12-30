@@ -1,0 +1,63 @@
+{
+  "name": "mcp-sieve",
+  "version": "0.1.0",
+  "description": "Zero-dependency lazy-loading MCP gateway, token budget auditor, output capper, and tool firewall for Claude Code, Codex, Cursor, and Antigravity.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex",
+    "cursor",
+    "ai-agents",
+    "token-optimization",
+    "mcp-proxy",
+    "mcp-gateway",
+    "context-window",
+    "cli",
+    "devtools"
+  ],
+  "homepage": "https://github.com/amu815/mcp-sieve#readme",
+  "bugs": {
+    "url": "https://github.com/amu815/mcp-sieve/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amu815/mcp-sieve.git"
+  },
+  "license": "MIT",
+  "author": "amu815",
+  "type": "module",
+  "bin": {
+    "mcp-sieve": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/test",
+    "!dist/test/**",
+    "skills",
+    "README.md",
+    "README.ja.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('fs').then(fs => fs.chmodSync('dist/cli.js', 0o755))\"",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "clean": "node -e \"import('fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

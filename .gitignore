@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tgz
+.mcp-sieve-cache/
+.mcp-sieve-spill/
+.DS_Store
+*.log
+.env
+.env.*

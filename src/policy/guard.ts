@@ -335,7 +335,90 @@ const SECRET_RULES: SecretRule[] = [
       redacted: true,
     }),
   },
-  // 8. Authorization Bearer tokens
+  // 8. GCP API keys (AIza followed by exactly 35 chars, 39 total)
+  {
+    regex: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g,
+    replace: () => ({
+      replacement: '[REDACTED:GCP_API_KEY]',
+      redacted: true,
+    }),
+  },
+  // 9. GCP service-account private_key_id (contextual: bare 40-hex is too
+  // common to redact on its own, e.g. git SHAs)
+  {
+    regex:
+      /\b(private_key_id)(\s*["']?\s*[:=]\s*)(["']?)([0-9a-fA-F]{40})\3(?![0-9a-fA-F])/g,
+    replace: (_full, key, sep, quote) => ({
+      replacement: `${key}${sep}${quote}[REDACTED:GCP_PRIVATE_KEY_ID]${quote}`,
+      redacted: true,
+    }),
+  },
+  // 10. Azure Storage / Service Bus connection-string keys
+  // (AccountKey=<86 base64 chars>==, SharedAccessKey=<43 base64 chars>=)
+  {
+    regex:
+      /\b((?:AccountKey|SharedAccessKey)\s*=\s*)(?:[A-Za-z0-9+/]{86}==|[A-Za-z0-9+/]{43}=)(?![A-Za-z0-9+/=])/g,
+    replace: (_full, prefix) => ({
+      replacement: `${prefix}[REDACTED:AZURE_STORAGE_KEY]`,
+      redacted: true,
+    }),
+  },
+  // 11. Supabase service-role key assignments (legacy JWTs have no
+  // distinctive prefix, so match them in context only)
+  {
+    regex:
+      /\b(SUPABASE_SERVICE_ROLE_KEY|service_role_key)(\s*["']?\s*[:=]\s*)(["']?)([A-Za-z0-9._~+/=-]{20,})\3/gi,
+    replace: (_full, key, sep, quote) => ({
+      replacement: `${key}${sep}${quote}[REDACTED:SUPABASE_SECRET_KEY]${quote}`,
+      redacted: true,
+    }),
+  },
+  // 12. Supabase secret keys (sb_secret_...) and personal access tokens
+  // (sbp_ + 40 hex). sb_publishable_ keys are public and left alone.
+  {
+    regex: /\b(?:sb_secret_[A-Za-z0-9_-]{20,}|sbp_[0-9a-f]{40}(?![0-9a-f]))\b/g,
+    replace: () => ({
+      replacement: '[REDACTED:SUPABASE_SECRET_KEY]',
+      redacted: true,
+    }),
+  },
+  // 13. Linear API keys (lin_api_ followed by exactly 40 chars)
+  {
+    regex: /\blin_api_[A-Za-z0-9]{40}(?![A-Za-z0-9])/g,
+    replace: () => ({
+      replacement: '[REDACTED:LINEAR_API_KEY]',
+      redacted: true,
+    }),
+  },
+  // 14. Twilio Account / API Key SIDs (AC / SK followed by 32 hex chars)
+  {
+    regex: /\b(?:AC|SK)[0-9a-f]{32}(?![0-9a-f])/g,
+    replace: () => ({
+      replacement: '[REDACTED:TWILIO_SID]',
+      redacted: true,
+    }),
+  },
+  // 15. Twilio auth token assignments (contextual: the bare 32-hex token
+  // is indistinguishable from other hex digests)
+  {
+    regex:
+      /\b(TWILIO_AUTH_TOKEN)(\s*["']?\s*[:=]\s*)(["']?)([0-9a-f]{32})\3(?![0-9a-f])/gi,
+    replace: (_full, key, sep, quote) => ({
+      replacement: `${key}${sep}${quote}[REDACTED:TWILIO_AUTH_TOKEN]${quote}`,
+      redacted: true,
+    }),
+  },
+  // 16. Datadog API / app keys in context (DD_API_KEY=..., DD-API-KEY: ...).
+  // Bare 32/40-hex values are deliberately not matched.
+  {
+    regex:
+      /\b(DD_API_KEY|DD_APP_KEY|DATADOG_API_KEY|DATADOG_APP_KEY|DD-APPLICATION-KEY|DD-API-KEY)(\s*["']?\s*[:=]\s*)(["']?)([0-9a-f]{32}|[0-9a-f]{40})\3(?![0-9a-f])/gi,
+    replace: (_full, key, sep, quote) => ({
+      replacement: `${key}${sep}${quote}[REDACTED:DATADOG_KEY]${quote}`,
+      redacted: true,
+    }),
+  },
+  // 17. Authorization Bearer tokens
   {
     regex: /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{16,})(?![A-Za-z0-9._~+/=-])/gi,
     replace: (full, prefix, token) => {
@@ -348,7 +431,7 @@ const SECRET_RULES: SecretRule[] = [
       };
     },
   },
-  // 9. High-confidence password= / api_key= / client_secret= assignments (key=val, key: val, JSON "key": "val")
+  // 18. High-confidence password= / api_key= / client_secret= assignments (key=val, key: val, JSON "key": "val")
   {
     regex:
       /\b(password|passwd|pwd|api[_-]?key|apikey|client[_-]?secret|access[_-]?token|auth[_-]?token|secret[_-]?key)(\s*["']?\s*[:=]\s*)(["']?)([^\s"',;}\]]{6,})\3/gi,

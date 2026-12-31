@@ -71,6 +71,66 @@ describe('BM25 ToolSearchIndex', () => {
     );
   });
 
+  it('expands developer abbreviations and synonyms in both directions', () => {
+    const makeEntry = (name: string, server = 'tools') =>
+      createCatalogEntry(server, { name, inputSchema: { type: 'object' } });
+    const index = new ToolSearchIndex([
+      makeEntry('create_pull_request'),
+      makeEntry('get_pr'),
+      makeEntry('send_message'),
+      makeEntry('get_msg'),
+      makeEntry('browser_take_screenshot'),
+      makeEntry('capture_screen'),
+      makeEntry('inspect_database'),
+      makeEntry('query', 'postgres'),
+      makeEntry('query', 'sql'),
+      makeEntry('fetch_db'),
+    ]);
+    const ids = (query: string) => index.search(query, { limit: 100 }).map((hit) => hit.entry.id);
+    assert.ok(ids('pr').includes('tools:create_pull_request'));
+    assert.ok(ids('pull requests').includes('tools:get_pr'));
+    assert.ok(ids('msg').includes('tools:send_message'));
+    assert.ok(ids('message').includes('tools:get_msg'));
+    assert.ok(ids('capture').includes('tools:browser_take_screenshot'));
+    assert.ok(ids('screenshot').includes('tools:capture_screen'));
+    for (const id of ['tools:inspect_database', 'postgres:query', 'sql:query']) {
+      assert.ok(ids('db').includes(id));
+    }
+    for (const query of ['database', 'postgres', 'sql']) {
+      assert.ok(ids(query).includes('tools:fetch_db'));
+    }
+  });
+
+  it('requires the whole multi-token synonym and prioritizes literal names', () => {
+    const index = new ToolSearchIndex(
+      ['pull_file', 'http_request', 'create_pull_request', 'pr', 'process'].map((name) =>
+        createCatalogEntry('tools', { name, inputSchema: { type: 'object' } }),
+      ),
+    );
+    const hits = index.search('pr', { limit: 100 });
+    assert.equal(hits[0]?.entry.id, 'tools:pr');
+    assert.ok(hits.some((hit) => hit.entry.id === 'tools:create_pull_request'));
+    assert.ok(!hits.some((hit) => ['tools:pull_file', 'tools:http_request'].includes(hit.entry.id)));
+    assert.deepEqual(hits.find((hit) => hit.entry.id === 'tools:create_pull_request')?.matchedTerms, ['pr']);
+  });
+
+  it('preserves server, read-only and limit filters for synonym matches', () => {
+    const index = new ToolSearchIndex([
+      createCatalogEntry('a', { name: 'get_pull_request', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }),
+      createCatalogEntry('a', { name: 'create_pull_request', inputSchema: { type: 'object' } }),
+      createCatalogEntry('b', { name: 'get_pull_request', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }),
+    ]);
+    const hits = index.search('pr', { server: 'A', readOnlyOnly: true, limit: 1 });
+    assert.deepEqual(hits.map((hit) => hit.entry.id), ['a:get_pull_request']);
+  });
+
+  it('ranks realistic abbreviated intents', () => {
+    const index = new ToolSearchIndex(buildDemoCatalog());
+    assert.equal(index.search('create github pr')[0]?.entry.id, 'github:create_pull_request');
+    assert.equal(index.search('capture full page')[0]?.entry.id, 'playwright:browser_take_screenshot');
+    assert.equal(index.search('readonly db select', { server: 'postgres' })[0]?.entry.id, 'postgres:query_readonly');
+  });
+
   it('resolves entries by server:tool and server__tool alias', () => {
     const index = new ToolSearchIndex(buildDemoCatalog());
     const byColon = index.getById('sentry:get_latest_event');

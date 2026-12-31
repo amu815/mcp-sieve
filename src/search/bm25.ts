@@ -92,6 +92,45 @@ export function stemToken(token: string): string {
   return token;
 }
 
+// Keep this vocabulary small and focused on common MCP tool-search intents.
+const SYNONYM_GROUPS = [
+  ['pr', 'pull request'],
+  ['db', 'database', 'postgres', 'sql'],
+  ['msg', 'message'],
+  ['screenshot', 'capture'],
+].map((group) =>
+  group.map((phrase) => tokenizeIdentifier(phrase).map(stemToken)),
+);
+
+interface QueryExpansion {
+  source: string[];
+  rawTerms: string[];
+  alternatives: string[][];
+}
+
+function expandQuery(tokens: string[]): QueryExpansion[] {
+  const stems = tokens.map(stemToken);
+  const expansions: QueryExpansion[] = [];
+  for (const group of SYNONYM_GROUPS) {
+    for (const source of group) {
+      const start = stems.findIndex((_, i) =>
+        source.every((term, offset) => stems[i + offset] === term),
+      );
+      if (start === -1) {
+        continue;
+      }
+      expansions.push({
+        source,
+        rawTerms: tokens.slice(start, start + source.length),
+        alternatives: group.filter((phrase) => phrase !== source),
+      });
+      // Only one expansion per group, even if multiple aliases are queried.
+      break;
+    }
+  }
+  return expansions;
+}
+
 function summarizeDescription(description?: string): string {
   if (!description) {
     return '';
@@ -317,6 +356,7 @@ export class ToolSearchIndex {
       stem: stemToken(raw),
     }));
 
+    const expansions = expandQuery(queryTokens);
     const hits: SearchHit[] = [];
 
     for (const doc of this.docs) {
@@ -417,6 +457,44 @@ export class ToolSearchIndex {
 
         if (termMatched) {
           matchedTerms.push(raw);
+        }
+      }
+
+      // Synonyms are lower-weight exact-token alternatives, not extra query
+      // terms. Require every token of a multi-word synonym and keep only the
+      // best alternative so aliases cannot inflate the lexical score.
+      for (const expansion of expansions) {
+        if (expansion.source.every((term) => doc.termFreq.has(term))) {
+          continue;
+        }
+        let best = 0;
+        for (const alternative of expansion.alternatives) {
+          let alternativeScore = 0;
+          for (const term of alternative) {
+            const tf = doc.termFreq.get(term) ?? 0;
+            if (tf === 0) {
+              alternativeScore = 0;
+              break;
+            }
+            const denom = tf + this.k1 *
+              (1 - this.b + this.b * (doc.docLength / this.avgDocLength));
+            alternativeScore += this.idf(term) * ((tf * (this.k1 + 1)) / denom);
+            if (doc.nameTokens.some((token) => stemToken(token) === term)) {
+              alternativeScore += 3.5;
+            }
+            if (stemToken(doc.serverLower) === term) {
+              alternativeScore += 5.5;
+            }
+          }
+          best = Math.max(best, alternativeScore / alternative.length);
+        }
+        if (best > 0) {
+          score += best * 0.75;
+          for (const raw of expansion.rawTerms) {
+            if (!matchedTerms.includes(raw)) {
+              matchedTerms.push(raw);
+            }
+          }
         }
       }
 

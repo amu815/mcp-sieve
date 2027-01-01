@@ -104,7 +104,7 @@ PER-SERVER SCHEMA BREAKDOWN
 ### 2. Generate `mcp-sieve.json` & cache tool catalog
 
 ```bash
-# Auto-discovers .mcp.json, ~/.claude.json, ~/.codex/config.toml, Cursor & Gemini configs
+# Auto-discovers .mcp.json, ~/.claude.json, ~/.codex/config.toml, Cursor, Gemini, Windsurf & Zed configs
 # Automatically masks hardcoded env secrets with ${VAR_NAME} placeholders
 npx mcp-sieve init
 
@@ -152,11 +152,26 @@ command = "npx"
 args = ["-y", "mcp-sieve", "serve", "--config", "./mcp-sieve.json"]
 ```
 
-### Cursor (`.cursor/mcp.json`) & Antigravity / Gemini CLI (`~/.gemini/settings.json`)
+### Windsurf (`~/.codeium/windsurf/mcp_config.json`), Cursor (`.cursor/mcp.json`) & Antigravity / Gemini CLI (`~/.gemini/settings.json`)
 
 ```json
 {
   "mcpServers": {
+    "mcp-sieve": {
+      "command": "npx",
+      "args": ["-y", "mcp-sieve", "serve", "--config", "./mcp-sieve.json"]
+    }
+  }
+}
+```
+
+### Zed (`~/.config/zed/settings.json` or `%APPDATA%/Zed/settings.json` on Windows)
+
+Merge this entry into your existing `context_servers` map. Discovery also respects `XDG_CONFIG_HOME` on Unix.
+
+```json
+{
+  "context_servers": {
     "mcp-sieve": {
       "command": "npx",
       "args": ["-y", "mcp-sieve", "serve", "--config", "./mcp-sieve.json"]

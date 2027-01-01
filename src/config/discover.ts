@@ -603,9 +603,62 @@ export function loadSieveConfig(configPath: string): SieveConfig {
   };
 }
 
+// Zed settings allow comments and trailing commas. Keep quoted strings intact.
+function parseZedSettings(content: string): unknown {
+  let json = '';
+  let quoted = false;
+  let comma = -1;
+  let previous = '';
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i]!;
+    if (quoted) {
+      json += ch;
+      if (ch === '\\') json += content[++i] ?? '';
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (content.startsWith('//', i)) {
+      while (i < content.length && !/[\r\n]/.test(content[i]!)) i++;
+      json += ' ';
+      continue;
+    }
+    if (content.startsWith('/*', i)) {
+      const end = content.indexOf('*/', i + 2);
+      if (end < 0) throw new SyntaxError('Unterminated comment');
+      i = end + 1;
+      json += ' ';
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    if ((ch === '}' || ch === ']') && comma >= 0) {
+      json = json.slice(0, comma);
+    }
+    if (!/\s/.test(ch)) {
+      comma = ch === ',' && !['[', '{', ','].includes(previous) ? json.length : -1;
+      previous = ch;
+    }
+    json += ch;
+  }
+  // Other editor settings can also contain commands. Never import those.
+  return { mcpServers: JSON.parse(json)?.context_servers };
+}
+
+function zedSettings(home: string, useEnvironment: boolean) {
+  const windows = process.platform === 'win32';
+  const override = useEnvironment
+    ? windows ? process.env['APPDATA'] : process.env['XDG_CONFIG_HOME']
+    : undefined;
+  const base = override || (windows ? path.join(home, 'AppData', 'Roaming') : path.join(home, '.config'));
+  return {
+    filePath: path.join(base, windows ? 'Zed' : 'zed', 'settings.json'),
+    label: windows ? '%APPDATA%/Zed/settings.json'
+      : override ? '$XDG_CONFIG_HOME/zed/settings.json' : '~/.config/zed/settings.json',
+  };
+}
+
 /**
  * Auto-discovers MCP server definitions across Claude Code, Cursor,
- * Gemini / Antigravity, and OpenAI Codex configuration files.
+ * Gemini / Antigravity, Windsurf, Zed, and OpenAI Codex configuration files.
  * Project-local configs take precedence over user-level configs.
  */
 export function discoverMcpServers(
@@ -618,8 +671,14 @@ export function discoverMcpServers(
   const candidates: Array<{
     filePath: string;
     label: string;
-    format: 'json' | 'toml';
+    format: 'json' | 'toml' | 'zed' | 'windsurf';
   }> = [
+    {
+      filePath: path.join(homeDir, '.codeium', 'windsurf', 'mcp_config.json'),
+      label: '~/.codeium/windsurf/mcp_config.json',
+      format: 'windsurf',
+    },
+    { ...zedSettings(homeDir, options.homeDir === undefined), format: 'zed' },
     {
       filePath: path.join(homeDir, '.codex', 'config.toml'),
       label: '~/.codex/config.toml',
@@ -705,9 +764,11 @@ export function discoverMcpServers(
       extracted = parseCodexTomlMcpServers(content, candidate.label, warnings);
     } else {
       try {
-        const parsed = JSON.parse(content);
+        const parsed = candidate.format === 'zed'
+          ? parseZedSettings(content)
+          : JSON.parse(content);
         extracted = extractServersFromJsonObject(
-          parsed,
+          candidate.format === 'windsurf' ? { mcpServers: parsed?.mcpServers } : parsed,
           candidate.label,
           cwd,
           warnings,
@@ -821,21 +882,16 @@ export function generateInitConfig(
 
 /**
  * Formats drop-in configuration snippets for Claude Code, OpenAI Codex,
- * Cursor, and Antigravity / Gemini CLI.
+ * Cursor, Windsurf, Zed, and Antigravity / Gemini CLI.
  */
 export function formatSetupSnippets(configPath = './mcp-sieve.json'): string {
-  const jsonBlock = JSON.stringify(
-    {
-      mcpServers: {
-        'mcp-sieve': {
-          command: 'npx',
-          args: ['-y', 'mcp-sieve', 'serve', '--config', configPath],
-        },
-      },
+  const servers = {
+    'mcp-sieve': {
+      command: 'npx',
+      args: ['-y', 'mcp-sieve', 'serve', '--config', configPath],
     },
-    null,
-    2,
-  );
+  };
+  const jsonBlock = JSON.stringify({ mcpServers: servers }, null, 2);
 
   return [
     '--- Claude Code (.mcp.json or CLI) ---',
@@ -843,6 +899,12 @@ export function formatSetupSnippets(configPath = './mcp-sieve.json'): string {
     '',
     '--- Cursor (.cursor/mcp.json) & Antigravity (~/.gemini/settings.json) ---',
     jsonBlock,
+    '',
+    '--- Windsurf (~/.codeium/windsurf/mcp_config.json) ---',
+    jsonBlock,
+    '',
+    `--- Zed (${zedSettings(os.homedir(), true).label}) ---`,
+    JSON.stringify({ context_servers: servers }, null, 2),
     '',
     '--- OpenAI Codex (~/.codex/config.toml) ---',
     '[mcp_servers.mcp-sieve]',

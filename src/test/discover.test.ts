@@ -215,3 +215,62 @@ args = ["-y", "@linear/mcp"]
     }
   });
 });
+
+describe('Windsurf and Zed discovery', () => {
+  it('imports only MCP commands and preserves project precedence', (t) => {
+    const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sieve-editors-'));
+    t.after(() => fs.rmSync(homeDir, { recursive: true, force: true }));
+    const cwd = path.join(homeDir, 'project');
+    const windsurf = path.join(homeDir, '.codeium', 'windsurf', 'mcp_config.json');
+    const zed = process.platform === 'win32'
+      ? path.join(homeDir, 'AppData', 'Roaming', 'Zed', 'settings.json')
+      : path.join(homeDir, '.config', 'zed', 'settings.json');
+    const discover = () => discoverMcpServers({ cwd, homeDir });
+    assert.deepEqual(discover().warnings, []);
+    for (const dir of [cwd, path.dirname(windsurf), path.dirname(zed)]) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(windsurf, JSON.stringify({
+      mcpServers: { wind: { command: 'wind' }, shared: { command: 'global' } },
+    }));
+    const arg = 'https://example.org/"/*string*/,}';
+    fs.writeFileSync(zed, `{
+      // Ignore unrelated commands
+      "formatter": { "command": "unrelated" },
+      "context_servers": {
+        "zed": { "command": "node", "args": [${JSON.stringify(arg)}, /* ok */ ], },
+        "mcp-sieve": { "command": "mcp-sieve" },
+      },
+    }`);
+    fs.writeFileSync(path.join(cwd, '.mcp.json'), '{"mcpServers":{"shared":{"command":"local"}}}');
+    const result = discover();
+    assert.deepEqual(result.warnings, []);
+    assert.deepEqual(Object.keys(result.servers).sort(), ['shared', 'wind', 'zed']);
+    assert.equal(result.servers['shared']?.command, 'local');
+    assert.deepEqual(result.servers['zed']?.args, [arg]);
+
+    fs.writeFileSync(zed, '{"formatter":{"command":"unrelated"}}');
+    assert.deepEqual(Object.keys(discover().servers).sort(), ['shared', 'wind']);
+    fs.writeFileSync(zed, '{"context_servers":{,}}');
+    assert.equal(discover().warnings.length, 1);
+    fs.writeFileSync(zed, '{ /* unfinished');
+    const invalid = discover();
+    assert.match(invalid.warnings.join(' '), /zed\/settings.json/i);
+    assert.equal(invalid.servers['wind']?.command, 'wind');
+    fs.writeFileSync(windsurf, '{"formatter":{"command":"unrelated"}}');
+    assert.deepEqual(Object.keys(discover().servers), ['shared']);
+  });
+
+  it('emits usable setup JSON for both editors', () => {
+    const config = './my config.json';
+    const sections = formatSetupSnippets(config).split('\n\n');
+    for (const [name, key] of [['Windsurf', 'mcpServers'], ['Zed', 'context_servers']] as const) {
+      const section = sections.find((item) => item.startsWith('--- ' + name));
+      assert.ok(section);
+      const block = JSON.parse(section.slice(section.indexOf('\n')));
+      assert.deepEqual(block[key]['mcp-sieve'], {
+        command: 'npx', args: ['-y', 'mcp-sieve', 'serve', '--config', config],
+      });
+    }
+  });
+});
